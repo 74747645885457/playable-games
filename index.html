@@ -1,0 +1,253 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Vault</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090b13;color:#f5f4ff;font-family:Arial,sans-serif}
+header{height:75px;background:#10121e;border-bottom:1px solid #29243d;display:flex;align-items:center;justify-content:space-between;padding:0 5%;gap:15px}
+.logo{font-size:25px;font-weight:900}
+.logo span{color:#9855ff}
+nav{display:flex;gap:22px;color:#c4bfd3}
+nav a{color:inherit;text-decoration:none}
+.hero{padding:65px 20px;text-align:center;background:linear-gradient(120deg,#17152d,#25134a,#101522)}
+.hero h1{font-size:clamp(38px,7vw,65px);margin:0 0 12px}
+.hero h1 span{color:#a36aff}
+.hero p{color:#c8c0da;font-size:18px}
+main{max-width:1250px;margin:35px auto;padding:0 20px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:25px}
+h2{font-size:25px}
+input,button{font:inherit}
+#search{background:#171927;color:white;border:1px solid #343044;border-radius:9px;padding:12px;width:240px;max-width:100%}
+.layout{display:grid;grid-template-columns:250px 1fr;gap:25px}
+.upload{border:2px dashed #9250fa;border-radius:13px;padding:25px 15px;text-align:center;background:#131321;height:max-content}
+.upload h3{font-size:21px}
+.upload p{color:#aaa5bd;line-height:1.5}
+button,.choose{border:0;border-radius:8px;padding:12px 19px;background:#7034df;color:white;cursor:pointer;font-weight:bold}
+button:hover,.choose:hover{background:#9255ff}
+#fileInput{display:none}
+#games{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px}
+.game{background:#151725;border:1px solid #302b42;border-radius:12px;overflow:hidden}
+.thumb{height:125px;background:linear-gradient(135deg,#38206a,#111b35);display:flex;align-items:center;justify-content:center;font-size:45px}
+.game-info{padding:14px}
+.game h3{margin:0 0 14px;overflow-wrap:anywhere}
+.game-actions{display:flex;gap:8px}
+.game-actions button{flex:1;padding:10px 5px;font-size:13px}
+.delete{background:#303043}
+.empty{grid-column:1/-1;text-align:center;color:#aaa5bd;padding:55px 15px;border:1px dashed #39334a;border-radius:12px}
+footer{text-align:center;padding:40px;color:#77738c}
+#player{display:none;position:fixed;inset:0;background:#080910;z-index:10;flex-direction:column}
+#playerbar{height:55px;background:#171725;display:flex;align-items:center;justify-content:space-between;padding:0 15px}
+#gameFrame{width:100%;height:calc(100% - 55px);border:0;background:white}
+#player button{padding:8px 13px}
+@media(max-width:700px){header{height:auto;padding:18px;flex-wrap:wrap}nav{gap:12px;font-size:13px}.layout{grid-template-columns:1fr}.upload{width:100%}}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">🎮 GAME <span>VAULT</span></div>
+<nav>
+<a href="#">Home</a>
+<a href="#library">My Games</a>
+</nav>
+</header>
+
+<section class="hero">
+<h1>GAME <span>VAULT</span></h1>
+<p>Your games. Your library. Your adventure.</p>
+</section>
+
+<main id="library">
+<div class="toolbar">
+<h2>My Games</h2>
+<input id="search" placeholder="Search games..." oninput="renderGames()">
+</div>
+
+<div class="layout">
+<section class="upload">
+<div style="font-size:48px">☁</div>
+<h3>Upload a Game</h3>
+<p>Select a standalone HTML game from your Chromebook.</p>
+<label class="choose" for="fileInput">Choose HTML File</label>
+<input id="fileInput" type="file" accept=".html,.htm,text/html">
+<p id="uploadStatus">Your games are saved in this browser.</p>
+</section>
+
+<section id="games">
+<div class="empty">Your library is empty. Upload your first game!</div>
+</section>
+</div>
+</main>
+
+<footer>GAME VAULT · Your Personal Game Library</footer>
+
+<div id="player">
+<div id="playerbar">
+<strong id="playingTitle">Playing Game</strong>
+<div style="display:flex;gap:8px">
+<button onclick="fullscreenGame()">Fullscreen</button>
+<button onclick="closeGame()" style="background:#453044">Close Game</button>
+</div>
+</div>
+<iframe id="gameFrame" sandbox="allow-scripts allow-forms allow-pointer-lock allow-downloads" allow="fullscreen" allowfullscreen></iframe>
+</div>
+
+<script>
+const DB_NAME = "GameVaultDatabase";
+const STORE = "games";
+let currentURL = null;
+
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(DB_NAME,1);
+  request.onupgradeneeded=()=>{
+   request.result.createObjectStore(STORE,{keyPath:"id"});
+  };
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+async function getGames(){
+ const db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(STORE,"readonly").objectStore(STORE).getAll();
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+async function saveGame(game){
+ const db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(STORE,"readwrite").objectStore(STORE).put(game);
+  request.onsuccess=resolve;
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+async function removeGame(id){
+ const db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(STORE,"readwrite").objectStore(STORE).delete(id);
+  request.onsuccess=resolve;
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+document.getElementById("fileInput").addEventListener("change",async function(){
+ const file=this.files[0];
+ if(!file)return;
+
+ if(!/\.html?$/i.test(file.name)){
+  alert("Please choose an HTML file.");
+  return;
+ }
+
+ const status=document.getElementById("uploadStatus");
+ status.textContent="Saving game...";
+
+ try{
+  await saveGame({
+   id:crypto.randomUUID(),
+   title:file.name.replace(/\.html?$/i,""),
+   filename:file.name,
+   content:file,
+   date:Date.now()
+  });
+  status.textContent="Game uploaded successfully!";
+  renderGames();
+ }catch(error){
+  status.textContent="Could not save game. Check available storage.";
+  alert("The game could not be saved. Your browser may be out of storage.");
+ }
+ this.value="";
+});
+
+async function renderGames(){
+ const container=document.getElementById("games");
+ const query=document.getElementById("search").value.toLowerCase();
+ const all=await getGames();
+ const games=all.filter(g=>g.title.toLowerCase().includes(query))
+  .sort((a,b)=>b.date-a.date);
+
+ container.innerHTML="";
+
+ if(!games.length){
+  container.innerHTML='<div class="empty">No games found. Upload an HTML game to get started.</div>';
+  return;
+ }
+
+ games.forEach(game=>{
+  const card=document.createElement("article");
+  card.className="game";
+
+  const thumb=document.createElement("div");
+  thumb.className="thumb";
+  thumb.textContent="🎮";
+
+  const info=document.createElement("div");
+  info.className="game-info";
+
+  const title=document.createElement("h3");
+  title.textContent=game.title;
+
+  const actions=document.createElement("div");
+  actions.className="game-actions";
+
+  const play=document.createElement("button");
+  play.textContent="▶ Play";
+  play.onclick=()=>playGame(game.id);
+
+  const del=document.createElement("button");
+  del.textContent="Delete";
+  del.className="delete";
+  del.onclick=()=>deleteGame(game.id);
+
+  actions.append(play,del);
+  info.append(title,actions);
+  card.append(thumb,info);
+  container.append(card);
+ });
+}
+
+async function playGame(id){
+ const game=(await getGames()).find(g=>g.id===id);
+ if(!game)return;
+
+ if(currentURL)URL.revokeObjectURL(currentURL);
+ currentURL=URL.createObjectURL(game.content);
+
+ document.getElementById("playingTitle").textContent=game.title;
+ document.getElementById("player").style.display="flex";
+ document.getElementById("gameFrame").src=currentURL;
+}
+
+async function deleteGame(id){
+ if(!confirm("Delete this game from your library?"))return;
+ await removeGame(id);
+ renderGames();
+}
+
+function closeGame(){
+ document.getElementById("player").style.display="none";
+ document.getElementById("gameFrame").src="about:blank";
+ if(currentURL)URL.revokeObjectURL(currentURL);
+ currentURL=null;
+}
+
+function fullscreenGame(){
+ const frame=document.getElementById("gameFrame");
+ if(frame.requestFullscreen)frame.requestFullscreen();
+}
+
+renderGames().catch(()=>{
+ document.getElementById("games").innerHTML=
+ '<div class="empty">Your browser could not open the game library.</div>';
+});
+</script>
+</body>
+</html>
