@@ -1,366 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game Vault</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#090b13;color:#f5f4ff;font-family:Arial,sans-serif}
-header{background:#10121e;padding:22px 5%;display:flex;justify-content:space-between;align-items:center}
-.logo{font-size:25px;font-weight:900}
-.logo span,h1 span{color:#9855ff}
+header{background:#10121e;padding:20px 5%;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:25px;font-weight:900}.logo span,h1 span{color:#9855ff}
 nav{color:#ccc}
-.hero{text-align:center;padding:60px 15px;background:linear-gradient(120deg,#17152d,#25134a,#101522)}
-.hero h1{font-size:55px;margin:0}
+.hero{text-align:center;padding:58px 15px;background:linear-gradient(120deg,#17152d,#25134a,#101522)}
+.hero h1{font-size:clamp(36px,6vw,55px);margin:0}
 .hero p{color:#ccc}
 main{max-width:1250px;margin:35px auto;padding:0 20px}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
 input{background:#171927;color:white;border:1px solid #39334a;padding:12px;border-radius:8px}
+#search{min-width:220px}
 .layout{display:grid;grid-template-columns:260px 1fr;gap:25px;margin-top:25px}
 .upload{border:2px dashed #9250fa;border-radius:13px;padding:22px 14px;text-align:center;background:#131321;height:max-content}
 .upload p{color:#aaa;line-height:1.5}
 .upload input{display:none}
 .upload label{display:block;background:#7034df;padding:13px;border-radius:8px;cursor:pointer;margin-top:12px;font-weight:bold}
 .upload label:hover{background:#9255ff}
-#games{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px}
+#games{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px;align-content:start}
 .game{background:#151725;border:1px solid #302b42;border-radius:12px;overflow:hidden}
-.thumb{height:120px;background:linear-gradient(135deg,#38206a,#111b35);display:flex;align-items:center;justify-content:center;font-size:45px}
-.game-info{padding:14px}
-.game h3{overflow-wrap:anywhere}
+.thumb{height:120px;background:linear-gradient(135deg,#38206a,#111b35);display:flex;align-items:center;justify-content:center;font-size:42px}
+.game-info{padding:14px}.game h3{overflow-wrap:anywhere;min-height:24px}
 .actions{display:flex;gap:8px}
 button{border:0;border-radius:8px;padding:11px;background:#7034df;color:white;cursor:pointer;font-weight:bold}
+button:hover{filter:brightness(1.15)}button:disabled{opacity:.5;cursor:wait}
 .actions button{flex:1}
 .delete{background:#303043}
 .empty{grid-column:1/-1;text-align:center;color:#aaa;padding:50px;border:1px dashed #39334a;border-radius:12px}
 footer{text-align:center;padding:40px;color:#777}
 #player{display:none;position:fixed;inset:0;background:#080910;z-index:10;flex-direction:column}
-#playerbar{height:55px;flex-shrink:0;background:#171725;display:flex;justify-content:space-between;align-items:center;padding:0 15px;gap:8px}
-#gameFrame{width:100%;height:calc(100% - 55px);border:0;background:white}
-@media(max-width:700px){.layout{grid-template-columns:1fr}header{flex-wrap:wrap}.hero h1{font-size:40px}}
+#playerbar{min-height:55px;flex-shrink:0;background:#171725;display:flex;justify-content:space-between;align-items:center;padding:8px 15px;gap:8px}
+#gameFrame{width:100%;height:calc(100% - 55px);flex:1;border:0;background:#080910}
+#playerError{display:none;color:#ffd4d4;background:#401d27;padding:10px;text-align:center}
+@media(max-width:700px){.layout{grid-template-columns:1fr}header{flex-wrap:wrap}.hero{padding:40px 12px}}
 </style>
 </head>
 <body>
 <header>
-<div class="logo">GAME <span>VAULT</span></div>
-<nav>Home &nbsp; | &nbsp; My Games</nav>
+  <div class="logo">GAME <span>VAULT</span></div>
+  <nav>Home &nbsp; | &nbsp; My Games</nav>
 </header>
 
 <section class="hero">
-<h1>GAME <span>VAULT</span></h1>
-<p>Your games. Your library. Your adventure.</p>
+  <h1>GAME <span>VAULT</span></h1>
+  <p>Your games. Your library. Your adventure.</p>
 </section>
 
 <main>
-<div class="toolbar">
-<h2>My Games</h2>
-<input id="search" placeholder="Search games..." oninput="renderGames()">
-</div>
+  <div class="toolbar">
+    <h2>My Games</h2>
+    <input id="search" placeholder="Search games..." aria-label="Search games">
+  </div>
 
-<div class="layout">
-<section class="upload">
-<div style="font-size:45px">☁</div>
-<h3>Upload a Game</h3>
-<p>Upload an HTML file or a ZIP containing a complete game.</p>
-
-<label for="htmlInput">Choose HTML File</label>
-<input id="htmlInput" type="file" accept=".html,.htm">
-
-<label for="zipInput" style="background:#33304b">Choose ZIP File</label>
-<input id="zipInput" type="file" accept=".zip">
-
-<p id="status">Games are saved in this browser.</p>
-</section>
-
-<section id="games">
-<div class="empty">Your library is empty. Upload your first game!</div>
-</section>
-</div>
+  <div class="layout">
+    <section class="upload">
+      <div style="font-size:45px">▣</div>
+      <h3>Upload a Game</h3>
+      <p>Upload a single HTML file or a ZIP containing your game and its files.</p>
+      <label for="htmlInput">Choose HTML File</label>
+      <input id="htmlInput" type="file" accept=".html,.htm">
+      <label for="zipInput" style="background:#33304b">Choose ZIP File</label>
+      <input id="zipInput" type="file" accept=".zip">
+      <p id="status" role="status">Games are saved in this browser.</p>
+    </section>
+    <section id="games">
+      <div class="empty">Loading your library...</div>
+    </section>
+  </div>
 </main>
 
 <footer>GAME VAULT · Your Personal Game Library</footer>
 
 <div id="player">
-<div id="playerbar">
-<strong id="playingTitle">Playing Game</strong>
-<div style="display:flex;gap:8px">
-<button onclick="fullscreenGame()">Fullscreen</button>
-<button onclick="closeGame()" style="background:#453044">Close</button>
-</div>
-</div>
-<iframe id="gameFrame" sandbox="allow-scripts allow-forms allow-pointer-lock allow-downloads" allow="fullscreen" allowfullscreen></iframe>
+  <div id="playerbar">
+    <strong id="playingTitle">Playing Game</strong>
+    <div style="display:flex;gap:8px">
+      <button id="fullscreenButton" type="button">Fullscreen</button>
+      <button id="closeButton" type="button" style="background:#453044">Close</button>
+    </div>
+  </div>
+  <div id="playerError"></div>
+  <iframe id="gameFrame"
+    sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-downloads"
+    allow="fullscreen" allowfullscreen title="Game window"></iframe>
 </div>
 
 <script>
-const DB="GameVaultDatabase";
-const STORE="games";
-let objectURLs=[];
+"use strict";
 
-function openDB(){
- return new Promise((resolve,reject)=>{
-  const r=indexedDB.open(DB,1);
-  r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:"id"});
-  r.onsuccess=()=>resolve(r.result);
-  r.onerror=()=>reject(r.error);
- });
+const DB_NAME = "GameVaultDatabase";
+const STORE_NAME = "games";
+let objectURLs = [];
+
+const $ = id => document.getElementById(id);
+
+function setStatus(message) {
+  $("status").textContent = message;
 }
 
-async function getGames(){
- const db=await openDB();
- return new Promise((resolve,reject)=>{
-  const r=db.transaction(STORE).objectStore(STORE).getAll();
-  r.onsuccess=()=>resolve(r.result);
-  r.onerror=()=>reject(r.error);
- });
-}
-
-async function saveGame(game){
- const db=await openDB();
- return new Promise((resolve,reject)=>{
-  const r=db.transaction(STORE,"readwrite").objectStore(STORE).put(game);
-  r.onsuccess=resolve;
-  r.onerror=()=>reject(r.error);
- });
-}
-
-async function removeGame(id){
- const db=await openDB();
- return new Promise((resolve,reject)=>{
-  const r=db.transaction(STORE,"readwrite").objectStore(STORE).delete(id);
-  r.onsuccess=resolve;
-  r.onerror=()=>reject(r.error);
- });
-}
-
-function status(message){
- document.getElementById("status").textContent=message;
-}
-
-document.getElementById("htmlInput").onchange=async function(){
- const file=this.files[0];
- if(!file)return;
- try{
-  status("Saving HTML game...");
-  await saveGame({
-   id:crypto.randomUUID(),
-   title:file.name.replace(/\.html?$/i,""),
-   type:"html",
-   files:[{path:"index.html",blob:file}],
-   entry:"index.html",
-   date:Date.now()
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, {keyPath: "id"});
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
-  status("HTML game uploaded!");
-  renderGames();
- }catch(e){alert("Could not save game.");}
- this.value="";
-};
+}
 
-document.getElementById("zipInput").onchange=async function(){
- const file=this.files[0];
- if(!file)return;
-
- if(!window.JSZip){
-  alert("ZIP support could not load. Check your internet connection and refresh.");
-  return;
- }
-
- try{
-  status("Extracting ZIP file...");
-  const zip=await JSZip.loadAsync(file);
-  const files=[];
-
-  for(const name of Object.keys(zip.files)){
-   const item=zip.files[name];
-   if(item.dir)continue;
-
-   const blob=await item.async("blob");
-   files.push({path:name,blob});
-  }
-
-  const htmlFiles=files.filter(f=>/\.html?$/i.test(f.path));
-
-  if(!htmlFiles.length){
-   alert("No HTML file was found inside this ZIP.");
-   status("ZIP upload cancelled.");
-   return;
-  }
-
-  // Prefer an index.html at the root, then one in a subfolder.
-  htmlFiles.sort((a,b)=>{
-   const score=p=>/^(index\.html?)$/i.test(p)?0:
-    /\/index\.html?$/i.test(p)?1:2;
-   return score(a.path)-score(b.path);
+async function databaseAction(mode, action) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, mode);
+    const request = action(transaction.objectStore(STORE_NAME));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    transaction.onabort = () => reject(transaction.error || new Error("Database action failed"));
   });
-
-  const entry=htmlFiles[0].path;
-
-  await saveGame({
-   id:crypto.randomUUID(),
-   title:file.name.replace(/\.zip$/i,""),
-   type:"zip",
-   files,
-   entry,
-   date:Date.now()
-  });
-
-  status("ZIP game extracted and saved!");
-  renderGames();
- }catch(e){
-  console.error(e);
-  alert("Could not extract this ZIP. Make sure it is a valid ZIP file.");
-  status("ZIP extraction failed.");
- }
- this.value="";
-};
-
-async function renderGames(){
- const container=document.getElementById("games");
- const query=document.getElementById("search").value.toLowerCase();
- const all=await getGames();
- const games=all.filter(g=>g.title.toLowerCase().includes(query))
-  .sort((a,b)=>b.date-a.date);
-
- container.innerHTML="";
-
- if(!games.length){
-  container.innerHTML='<div class="empty">No games found. Upload an HTML or ZIP game!</div>';
-  return;
- }
-
- games.forEach(game=>{
-  const card=document.createElement("article");
-  card.className="game";
-
-  const thumb=document.createElement("div");
-  thumb.className="thumb";
-  thumb.textContent=game.type==="zip"?"📦":"🎮";
-
-  const info=document.createElement("div");
-  info.className="game-info";
-
-  const title=document.createElement("h3");
-  title.textContent=game.title;
-
-  const type=document.createElement("p");
-  type.style.color="#aaa";
-  type.textContent=game.type==="zip"?"ZIP Game":"HTML Game";
-
-  const actions=document.createElement("div");
-  actions.className="actions";
-
-  const play=document.createElement("button");
-  play.textContent="▶ Play";
-  play.onclick=()=>playGame(game.id);
-
-  const del=document.createElement("button");
-  del.textContent="Delete";
-  del.className="delete";
-  del.onclick=()=>deleteGame(game.id);
-
-  actions.append(play,del);
-  info.append(title,type,actions);
-  card.append(thumb,info);
-  container.append(card);
- });
 }
 
-function cleanURLs(){
- objectURLs.forEach(url=>URL.revokeObjectURL(url));
- objectURLs=[];
+const getGames = () => databaseAction("readonly", store => store.getAll());
+const saveGame = game => databaseAction("readwrite", store => store.put(game));
+const removeGame = id => databaseAction("readwrite", store => store.delete(id));
+
+function makeId() {
+  return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
 }
 
-function makeURL(blob){
- const url=URL.createObjectURL(blob);
- objectURLs.push(url);
- return url;
-}
+$("search").addEventListener("input", renderGames);
 
-async function playGame(id){
- const game=(await getGames()).find(g=>g.id===id);
- if(!game)return;
-
- cleanURLs();
-
- const base=game.entry.split("/").slice(0,-1).join("/");
- const files=new Map();
-
- game.files.forEach(f=>{
-  files.set(f.path,makeURL(f.blob));
- });
-
- const resolvePath=path=>{
-  if(!path)return null;
-  if(/^(https?:|data:|blob:|#|\/\/|mailto:|javascript:)/i.test(path))return null;
-
-  let clean=decodeURIComponent(path.split("?")[0].split("#")[0]);
-  const parts=(base?base+"/":"").split("/").filter(Boolean);
-
-  clean.split("/").forEach(p=>{
-   if(p===".." )parts.pop();
-   else if(p!=="."&&p!=="")parts.push(p);
-  });
-
-  return files.get(parts.join("/"))||null;
- };
-
- const entryBlob=game.files.find(f=>f.path===game.entry)?.blob;
- if(!entryBlob){
-  alert("The game's main HTML file is missing.");
-  return;
- }
-
- let html=await entryBlob.text();
-
- // Replace relative image, script, stylesheet and media paths.
- html=html.replace(
-  /(\b(?:src|href|poster|data-src)\s*=\s*)(["'])(.*?)\2/gi,
-  (match,prefix,quote,path)=>{
-   const url=resolvePath(path);
-   return url?prefix+quote+url+quote:match;
+$("htmlInput").addEventListener("change", async function() {
+  const file = this.files && this.files[0];
+  if (!file) return;
+  try {
+    setStatus("Saving HTML game...");
+    await saveGame({
+      id: makeId(),
+      title: file.name.replace(/\.html?$/i, ""),
+      type: "html",
+      files: [{path: "index.html", blob: file}],
+      entry: "index.html",
+      date: Date.now()
+    });
+    setStatus("HTML game uploaded.");
+    await renderGames();
+  } catch (error) {
+    console.error(error);
+    setStatus("Upload failed. Your browser may be blocking local storage.");
+    alert("The game could not be saved in this browser.");
   }
- );
-
- // Replace relative CSS url() references.
- html=html.replace(
-  /url\(\s*(["']?)([^"')]+)\1\s*\)/gi,
-  (match,quote,path)=>{
-   const url=resolvePath(path.trim());
-   return url?"url('"+url+"')":match;
-  }
- );
-
- // Resolve common relative paths in JavaScript asset loading.
- html=html.replace(
-  /(\bfetch\s*\(\s*["'])([^"']+)(["'])/gi,
-  (match,prefix,path,suffix)=>{
-   const url=resolvePath(path);
-   return url?prefix+url+suffix:match;
-  }
- );
-
- document.getElementById("playingTitle").textContent=game.title;
- document.getElementById("player").style.display="flex";
- document.getElementById("gameFrame").srcdoc=html;
-}
-
-async function deleteGame(id){
- if(!confirm("Delete this game?"))return;
- await removeGame(id);
- renderGames();
-}
-
-function closeGame(){
- document.getElementById("player").style.display="none";
- document.getElementById("gameFrame").srcdoc="";
- cleanURLs();
-}
-
-function fullscreenGame(){
- document.getElementById("gameFrame").requestFullscreen?.();
-}
-
-renderGames().catch(()=>{
- document.getElementById("games").innerHTML=
- '<div class="empty">Could not open your game library.</div>';
+  this.value = "";
 });
+
+$("zipInput").addEventListener("change", async function() {
+  const file = this.files && this.files[0];
+  if (!file) return;
+  if (!window.JSZip) {
+    alert("ZIP support did not load. Refresh the page and try again.");
+    setStatus("ZIP library unavailable.");
+    this.value = "";
+    return;
+  }
+
+  try {
+    setStatus("Opening ZIP file...");
+    const zip = await JSZip.loadAsync(file);
+    const files = [];
+
+    for (const name of Object.keys(zip.files)) {
+      const item = zip.files[name];
+      if (item.dir) continue;
+      // Ignore common operating-system metadata.
+      if (name.startsWith("__MACOSX/") || name.endsWith(".DS_Store")) continue;
+      const blob = await item.async("blob");
+      files.push({path: name.replace(/^\/+/, ""), blob});
+    }
+
+    const htmlFiles = files.filter(f => /\.html?$/i.test(f.path));
+    if (!htmlFiles.length) {
+      alert("This ZIP does not contain an HTML file. Include an index.html file.");
+      setStatus("ZIP did not contain an HTML game.");
+      return;
+    }
+
+    htmlFiles.sort((a, b) => {
+      const score = path =>
+        /^index\.html?$/i.test(path) ? 0 :
+        /\/index\.html?$/i.test(path) ? 1 : 2;
+      return score(a.path) - score(b.path);
+    });
+
+    const entry = htmlFiles[0].path;
+    await saveGame({
+      id: makeId(),
+      title: file.name.replace(/\.zip$/i, ""),
+      type: "zip",
+      files,
+      entry,
+      date: Date.now()
+    });
+    setStatus("ZIP game uploaded.");
+    await renderGames();
+  } catch (error) {
+    console.error(error);
+    alert("Could not read that ZIP. Check that it is a valid ZIP file.");
+    setStatus("ZIP upload failed.");
+  } finally {
+    this.value = "";
+  }
+});
+
+async function renderGames() {
+  const container = $("games");
+  try {
+    const query = $("search").value.trim().toLowerCase();
+    const all = await getGames();
+    const games = all
+      .filter(game => (game.title || "").toLowerCase().includes(query))
+      .sort((a, b) => b.date - a.date);
+
+    container.replaceChildren();
+    if (!games.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = query
+        ? "No games match your search."
+        : "Your library is empty. Upload your first game!";
+      container.append(empty);
+      return;
+    }
+
+    for (const game of games) {
+      const card = document.createElement("article");
+      card.className = "game";
+
+      const thumb = document.createElement("div");
+      thumb.className = "thumb";
+      thumb.textContent = game.type === "zip" ? "ZIP" : "GAME";
+
+      const info = document.createElement("div");
+      info.className = "game-info";
+
+      const title = document.createElement("h3");
+      title.textContent = game.title || "Untitled game";
+
+      const type = document.createElement("p");
+      type.style.color = "#aaa";
+      type.textContent = game.type === "zip" ? "ZIP Game" : "HTML Game";
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      const play = document.createElement("button");
+      play.type = "button";
+      play.textContent = "Play";
+      play.addEventListener("click", () => playGame(game.id));
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.textContent = "Delete";
+      del.className = "delete";
+      del.addEventListener("click", () => deleteGame(game.id));
+
+      actions.append(play, del);
+      info.append(title, type, actions);
+      card.append(thumb, info);
+      container.append(card);
+    }
+  } catch (error) {
+    console.error(error);
+    container.innerHTML = '<div class="empty">Could not open the game library. Refresh the page and try again.</div>';
+  }
+}
+
+function cleanURLs() {
+  for (const url of objectURLs) URL.revokeObjectURL(url);
+  objectURLs = [];
+}
+
+function makeURL(blob) {
+  const url = URL.createObjectURL(blob);
+  objectURLs.push(url);
+  return url;
+}
+
+function normalizePath(path) {
+  try { path = decodeURIComponent(path); } catch (_) {}
+  const parts = [];
+  for (const part of path.replace(/\\/g, "/").split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") parts.pop();
+    else parts.push(part);
+  }
+  return parts.join("/");
+}
+
+async function playGame(id) {
+  try {
+    const game = (await getGames()).find(item => item.id === id);
+    if (!game) {
+      alert("That game could not be found in your library.");
+      return;
+    }
+
+    cleanURLs();
+    const entryPath = normalizePath(game.entry || "index.html");
+    const base = entryPath.includes("/") ? entryPath.slice(0, entryPath.lastIndexOf("/") + 1) : "";
+    const files = new Map();
+
+    for (const file of game.files || []) {
+      files.set(normalizePath(file.path), makeURL(file.blob));
+    }
+
+    function resolvePath(rawPath) {
+      if (!rawPath) return null;
+      const path = rawPath.trim();
+      if (/^(https?:|data:|blob:|#|\/\/|mailto:|javascript:)/i.test(path)) return null;
+      const clean = normalizePath(base + path.split(/[?#]/)[0]);
+      return files.get(clean) || null;
+    }
+
+    const entryBlob = (game.files || []).find(file => normalizePath(file.path) === entryPath)?.blob;
+    if (!entryBlob) throw new Error("The main HTML file is missing from this game.");
+
+    let html = await entryBlob.text();
+
+    // Repoint bundled assets (images, scripts, stylesheets, audio and video).
+    html = html.replace(
+      /(\b(?:src|href|poster|data-src)\s*=\s*)(["'])(.*?)\2/gi,
+      (match, prefix, quote, path) => {
+        const url = resolvePath(path);
+        return url ? prefix + quote + url + quote : match;
+      }
+    );
+
+    // Repoint relative url(...) references inside inline CSS.
+    html = html.replace(
+      /url\(\s*(["']?)([^"')]+)\1\s*\)/gi,
+      (match, quote, path) => {
+        const url = resolvePath(path);
+        return url ? "url('" + url + "')" : match;
+      }
+    );
+
+    // Support common fetch("file.json") calls.
+    html = html.replace(
+      /(\bfetch\s*\(\s*)(["'])([^"']+)\2/gi,
+      (match, prefix, quote, path) => {
+        const url = resolvePath(path);
+        return url ? prefix + quote + url + quote : match;
+      }
+    );
+
+    $("playingTitle").textContent = game.title || "Playing Game";
+    $("playerError").style.display = "none";
+    $("player").style.display = "flex";
+    $("gameFrame").srcdoc = html;
+  } catch (error) {
+    console.error(error);
+    alert("Could not start this game: " + error.message);
+  }
+}
+
+async function deleteGame(id) {
+  if (!confirm("Delete this game from this browser?")) return;
+  try {
+    await removeGame(id);
+    await renderGames();
+    setStatus("Game deleted.");
+  } catch (error) {
+    console.error(error);
+    alert("Could not delete that game.");
+  }
+}
+
+function closeGame() {
+  $("player").style.display = "none";
+  $("gameFrame").srcdoc = "";
+  cleanURLs();
+}
+
+function fullscreenGame() {
+  const frame = $("gameFrame");
+  if (frame.requestFullscreen) frame.requestFullscreen();
+}
+
+$("closeButton").addEventListener("click", closeGame);
+$("fullscreenButton").addEventListener("click", fullscreenGame);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && $("player").style.display === "flex") closeGame();
+});
+
+renderGames();
 </script>
 </body>
 </html>
